@@ -1,0 +1,1875 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cafe De La Salle NT — AI Checkout Mini-Game 人工智能收銀小遊戲</title>
+
+  <!-- Google Fonts: Fraunces (Display), Plus Jakarta Sans (UI), Noto Sans TC (Traditional Chinese), JetBrains Mono (POS & Receipts) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fraunces', 'Noto Sans TC', 'Georgia', 'serif'],
+            sans: ['Plus Jakarta Sans', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Noto Sans TC', 'monospace'],
+          },
+          colors: {
+            espresso: '#2C1E16',
+            roast: '#5C4332',
+            caramel: '#C87D4B',
+            caramelDark: '#A86234',
+            cream: '#FFFDF9',
+            parchment: '#F7F2EA',
+            latteFoam: '#EFE6D8',
+            sage: '#4A7C59',
+            sageLight: '#E5F0E8',
+            berry: '#B84A39',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F7F2EA;
+      color: #2C1E16;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans TC', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Smooth Page Transition */
+    .page-view {
+      animation: pageFadeSlide 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes pageFadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Pop-in animation for drink icons and change chips */
+    .cup-pop {
+      animation: cupPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes cupPop {
+      from { opacity: 0; transform: scale(0.5); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* PAID rubber stamp slam animation */
+    .stamp-paid {
+      animation: stampSlam 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes stampSlam {
+      0%   { opacity: 0; transform: translate(-50%, -50%) scale(2.2) rotate(-18deg); }
+      70%  { opacity: 1; transform: translate(-50%, -50%) scale(0.95) rotate(-11deg); }
+      100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-12deg); }
+    }
+
+    /* Thermal Paper Receipt Styling with Serrated Edges */
+    .receipt-paper {
+      position: relative;
+      background: #FFFDF9;
+      box-shadow: 0 12px 28px -8px rgba(44, 30, 22, 0.14);
+    }
+    .receipt-paper::before,
+    .receipt-paper::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 10px;
+      background-size: 16px 10px;
+    }
+    .receipt-paper::before {
+      top: -10px;
+      background-image: linear-gradient(135deg, transparent 50%, #FFFDF9 50%),
+                        linear-gradient(225deg, transparent 50%, #FFFDF9 50%);
+    }
+    .receipt-paper::after {
+      bottom: -10px;
+      background-image: linear-gradient(45deg, transparent 50%, #FFFDF9 50%),
+                        linear-gradient(315deg, transparent 50%, #FFFDF9 50%);
+    }
+
+    /* AI Typing Dots */
+    .typing-dot {
+      animation: typingBlink 1.2s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typingBlink {
+      0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+      40% { opacity: 1; transform: translateY(-2px); }
+    }
+
+    /* Tactile Button Press */
+    .btn-tactile {
+      transition: transform 0.1s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .btn-tactile:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-caramel/20 selection:text-espresso">
+
+  <!-- ===================================================================== -->
+  <!-- TOP HEADER & 3-PAGE CHECKOUT NAVIGATION BAR                           -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur-md border-b border-espresso/10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand Identity & Live AI Badge -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-espresso text-cream flex items-center justify-center shadow-sm">
+            <svg class="w-6 h-6 text-caramel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+              <line x1="6" y1="2" x2="6" y2="4" />
+              <line x1="10" y1="2" x2="10" y2="4" />
+              <line x1="14" y1="2" x2="14" y2="4" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="font-display font-bold text-base sm:text-xl tracking-tight text-espresso leading-none">
+                Cafe De La Salle NT
+              </h1>
+              <span id="ai-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sageLight text-sage border border-sage/25">
+                <span id="ai-status-dot" class="w-2 h-2 rounded-full bg-sage animate-pulse"></span>
+                <span id="ai-status-text">AI Live 系統運作中</span>
+              </span>
+            </div>
+            <p class="text-xs text-roast hidden sm:block mt-0.5">4-Page Synchronized AI Coffee Checkout 同步人工智能咖啡收銀</p>
+          </div>
+        </div>
+
+        <!-- Live Synchronized Order Pill, Tips, Served & Sound Toggle -->
+        <div class="flex items-center gap-2 sm:gap-2.5">
+          <div class="hidden md:flex items-center gap-1.5 bg-sageLight/80 border border-sage/30 px-3 py-1.5 rounded-xl" title="Live Synchronized Order Total 同步訂單總額">
+            <span class="text-xs font-semibold text-sage">Order Total 總額:</span>
+            <span id="header-synced-total" class="font-mono font-bold text-sm text-espresso">$0.00</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-parchment border border-espresso/10 px-3 py-1.5 rounded-xl" title="Total Tips Earned 累計小費">
+            <span class="text-xs font-medium text-roast">Tips 小費:</span>
+            <span id="header-tips" class="font-mono font-bold text-sm text-sage">$0.00</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-parchment border border-espresso/10 px-3 py-1.5 rounded-xl" title="Customers Served 已服務顧客">
+            <span class="text-xs font-medium text-roast">Served 已服務:</span>
+            <span id="header-served" class="font-mono font-bold text-sm text-espresso">0</span>
+          </div>
+
+          <button type="button" id="sound-toggle-btn" onclick="toggleMute()" class="btn-tactile p-2 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/10 text-espresso" title="Toggle Sound Effects 切換音效" aria-label="Toggle Sound Effects 切換音效">
+            <svg id="icon-sound-on" class="w-5 h-5 text-caramel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+            <svg id="icon-sound-off" class="w-5 h-5 text-roast hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-Page Navigation Bar (One Function Per Page) -->
+      <nav aria-label="Checkout Pages 結賬頁面導覽" class="mt-3 pt-2.5 border-t border-espresso/10">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+          <button type="button" id="step-pill-1" onclick="handleNavClick(1)" class="btn-tactile flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2 rounded-xl border transition-all duration-200 bg-caramel text-white border-caramel shadow-xs cursor-pointer">
+            <span id="step-num-1" class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-white/25 shrink-0">1</span>
+            <span class="text-[11px] sm:text-xs font-semibold truncate">Page 1: Coffee 第一頁：飲品</span>
+          </button>
+          <button type="button" id="step-pill-2" onclick="handleNavClick(2)" class="btn-tactile flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2 rounded-xl border transition-all duration-200 bg-parchment text-roast/80 border-espresso/10 cursor-pointer">
+            <span id="step-num-2" class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-espresso/10 shrink-0">2</span>
+            <span class="text-[11px] sm:text-xs font-semibold truncate">Page 2: Size 第二頁：杯型大小</span>
+          </button>
+          <button type="button" id="step-pill-3" onclick="handleNavClick(3)" class="btn-tactile flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2 rounded-xl border transition-all duration-200 bg-parchment text-roast/80 border-espresso/10 cursor-pointer">
+            <span id="step-num-3" class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-espresso/10 shrink-0">3</span>
+            <span class="text-[11px] sm:text-xs font-semibold truncate">Page 3: Price 第三頁：核對價格</span>
+          </button>
+          <button type="button" id="step-pill-4" onclick="handleNavClick(4)" class="btn-tactile flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2 rounded-xl border transition-all duration-200 bg-parchment text-roast/80 border-espresso/10 cursor-pointer">
+            <span id="step-num-4" class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-espresso/10 shrink-0">4</span>
+            <span class="text-[11px] sm:text-xs font-semibold truncate">Page 4: Bill & Pay 第四頁：付款</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE: STRICTLY ONE FUNCTION DISPLAYED PER PAGE              -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 sm:py-7">
+
+    <!-- =================================================================== -->
+    <!-- PAGE 1: CHECK COFFEE TYPE & CHOOSE AMOUNT                           -->
+    <!-- =================================================================== -->
+    <section id="page-1" class="page-view space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-caramel">Page 1 of 4 • Coffee Type & Custom Quantity 第 1 頁（共 4 頁）• 飲品種類及自選數量</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-espresso">Check the Coffee Type & Choose Amount 選擇咖啡種類及數量</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs sm:text-sm text-roast bg-cream px-3 py-1.5 rounded-xl border border-espresso/10">
+            Order 訂單 <span id="p1-order-num" class="font-mono font-bold text-espresso">#101</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left Column: Barista Language Hint Module -->
+        <div class="lg:col-span-4 bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-4">
+          <div class="flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-latteFoam border-2 border-caramel/30 flex items-center justify-center text-3xl shadow-inner shrink-0">
+              🗣️
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="font-display font-bold text-xl text-espresso">Barista Language</h3>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-caramel/15 text-caramelDark">
+                  Bilingual 雙語提示
+                </span>
+              </div>
+              <p class="text-xs text-roast mt-1">
+                Cashier Greeting & Order Prompt 收銀員問候及點餐用語
+              </p>
+            </div>
+          </div>
+
+          <!-- Language Hint Sentence Display Box (Shows one sentence each time) -->
+          <div class="relative bg-parchment rounded-2xl p-4 border border-espresso/10 space-y-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-roast/80 flex items-center justify-between gap-1">
+              <span>Language Hint 語言提示</span>
+              <span class="text-sage">● Synced 已同步</span>
+            </div>
+            <p id="p1-order-speech" class="text-base sm:text-lg text-espresso leading-relaxed font-semibold">
+              "Hello, what would you like? 你想要什麼"
+            </p>
+          </div>
+
+          <!-- Switch Language Hint Button -->
+          <div>
+            <button type="button" id="p1-hint-btn" onclick="cycleLanguageHint()" class="btn-tactile w-full py-2.5 px-3.5 rounded-xl bg-parchment hover:bg-latteFoam text-espresso font-semibold text-xs border border-espresso/15 flex items-center justify-center gap-1.5">
+              <span>💬 Language Hint 語言提示</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Column: Interactive Coffee Type & Custom Quantity Selector -->
+        <div class="lg:col-span-8 bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display font-bold text-lg text-espresso">Select Coffee Type &amp; Amount 選擇飲品種類及數量</h3>
+              <p class="text-xs text-roast">Choose your desired quantities — prices synchronize automatically. 請自由選擇數量，價格會即時同步計算。</p>
+            </div>
+            <button type="button" onclick="resetDrinkSelection()" class="btn-tactile text-xs font-semibold px-3 py-1.5 rounded-lg bg-parchment hover:bg-latteFoam text-roast border border-espresso/10">
+              Reset Counts 重設數量
+            </button>
+          </div>
+
+          <!-- 6 Drink Cards: Latte (L), Cappuccino （C), Americano （A), Mocha (M), Chocolate (CH), Matcha Latte (ML) at $15.00 each -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+            <!-- 1. Latte (L) ($15.00) -->
+            <div id="card-latte" class="rounded-2xl bg-parchment border border-espresso/10 p-4 flex flex-col items-center text-center justify-between hover:border-caramel/50 transition-colors">
+              <div class="w-14 h-14 mb-1 flex items-center justify-center">
+                <svg viewBox="0 0 64 64" class="w-13 h-13">
+                  <ellipse cx="32" cy="54" rx="19" ry="4" fill="#D8CBB8"/>
+                  <path d="M14 22 H46 L42 47 C41 51 37 53 30 53 C23 53 19 51 18 47 Z" fill="#C87D4B" stroke="#2C1E16" stroke-width="2.5"/>
+                  <path d="M45 26 H50 C53.5 26 56 28.5 56 32 C56 35.5 53.5 38 50 38 H43.5" fill="none" stroke="#2C1E16" stroke-width="2.5" stroke-linecap="round"/>
+                  <ellipse cx="30" cy="22" rx="15" ry="4" fill="#F6EBDD" stroke="#2C1E16" stroke-width="2"/>
+                  <path d="M30 24.2 C28 22.5 26 21.5 27.5 20.5 C28.6 19.8 29.6 20.6 30 21.2 C30.4 20.6 31.4 19.8 32.5 20.5 C34 21.5 32 22.5 30 24.2 Z" fill="#C87D4B"/>
+                </svg>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-base text-espresso leading-snug">Latte (L)<br><span class="text-xs font-sans font-semibold text-roast">拿鐵</span></h4>
+                <span class="inline-block font-mono font-bold text-xs px-2.5 py-0.5 rounded-full bg-caramel/15 text-caramelDark mt-1">$15.00 / cup 杯</span>
+              </div>
+
+              <div id="line-price-latte" class="mt-2 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-cream border border-espresso/10 text-roast w-full">
+                0 × $15.00 = $0.00
+              </div>
+
+              <div id="visual-latte" class="min-h-[22px] flex flex-wrap items-center justify-center gap-0.5 my-2 text-sm" aria-hidden="true"></div>
+
+              <div class="flex items-center justify-center gap-2 mt-1">
+                <button type="button" onclick="adjustDrink('latte', -1)" class="btn-tactile w-9 h-9 rounded-xl bg-cream hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso flex items-center justify-center" aria-label="Decrease Latte (L) 減少拿鐵">−</button>
+                <input type="number" id="qty-latte" min="0" max="20" value="0" onchange="setDrinkQuantity('latte', this.value)" oninput="setDrinkQuantity('latte', this.value)" class="font-mono font-bold text-lg w-12 h-9 text-center rounded-xl bg-cream border border-espresso/15 text-espresso focus:outline-none focus:border-caramel" aria-label="Latte (L) quantity 拿鐵數量" />
+                <button type="button" onclick="adjustDrink('latte', 1)" class="btn-tactile w-9 h-9 rounded-xl bg-caramel hover:bg-caramelDark text-white font-bold text-lg flex items-center justify-center shadow-xs" aria-label="Increase Latte (L) 增加拿鐵">+</button>
+              </div>
+            </div>
+
+            <!-- 2. Cappuccino （C) ($15.00) -->
+            <div id="card-cappuccino" class="rounded-2xl bg-parchment border border-espresso/10 p-4 flex flex-col items-center text-center justify-between hover:border-caramel/50 transition-colors">
+              <div class="w-14 h-14 mb-1 flex items-center justify-center">
+                <svg viewBox="0 0 64 64" class="w-13 h-13">
+                  <ellipse cx="31" cy="54" rx="18" ry="4" fill="#D8CBB8"/>
+                  <path d="M16 23 H44 L41 48 C40.5 51 37 53 30 53 C23 53 19.5 51 19 48 Z" fill="#EFE6D8" stroke="#2C1E16" stroke-width="2.5"/>
+                  <path d="M44 27 H49 C52.5 27 55 29.5 55 33 C55 36.5 52.5 39 49 39 H42.5" fill="none" stroke="#2C1E16" stroke-width="2.5" stroke-linecap="round"/>
+                  <path d="M16 23 C18 16 42 16 44 23 Z" fill="#FFFDF9" stroke="#2C1E16" stroke-width="2"/>
+                  <circle cx="27" cy="20" r="1.2" fill="#8B5A2B"/>
+                  <circle cx="32" cy="19" r="1.2" fill="#8B5A2B"/>
+                  <circle cx="30" cy="21.5" r="1.2" fill="#8B5A2B"/>
+                </svg>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-base text-espresso leading-snug">Cappuccino （C)<br><span class="text-xs font-sans font-semibold text-roast">卡布奇諾</span></h4>
+                <span class="inline-block font-mono font-bold text-xs px-2.5 py-0.5 rounded-full bg-caramel/15 text-caramelDark mt-1">$15.00 / cup 杯</span>
+              </div>
+
+              <div id="line-price-cappuccino" class="mt-2 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-cream border border-espresso/10 text-roast w-full">
+                0 × $15.00 = $0.00
+              </div>
+
+              <div id="visual-cappuccino" class="min-h-[22px] flex flex-wrap items-center justify-center gap-0.5 my-2 text-sm" aria-hidden="true"></div>
+
+              <div class="flex items-center justify-center gap-2 mt-1">
+                <button type="button" onclick="adjustDrink('cappuccino', -1)" class="btn-tactile w-9 h-9 rounded-xl bg-cream hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso flex items-center justify-center" aria-label="Decrease Cappuccino （C) 減少卡布奇諾">−</button>
+                <input type="number" id="qty-cappuccino" min="0" max="20" value="0" onchange="setDrinkQuantity('cappuccino', this.value)" oninput="setDrinkQuantity('cappuccino', this.value)" class="font-mono font-bold text-lg w-12 h-9 text-center rounded-xl bg-cream border border-espresso/15 text-espresso focus:outline-none focus:border-caramel" aria-label="Cappuccino （C) quantity 卡布奇諾數量" />
+                <button type="button" onclick="adjustDrink('cappuccino', 1)" class="btn-tactile w-9 h-9 rounded-xl bg-caramel hover:bg-caramelDark text-white font-bold text-lg flex items-center justify-center shadow-xs" aria-label="Increase Cappuccino （C) 增加卡布奇諾">+</button>
+              </div>
+            </div>
+
+            <!-- 3. Americano （A) ($15.00) -->
+            <div id="card-americano" class="rounded-2xl bg-parchment border border-espresso/10 p-4 flex flex-col items-center text-center justify-between hover:border-caramel/50 transition-colors">
+              <div class="w-14 h-14 mb-1 flex items-center justify-center">
+                <svg viewBox="0 0 64 64" class="w-13 h-13">
+                  <ellipse cx="31" cy="54" rx="18" ry="4" fill="#D8CBB8"/>
+                  <path d="M16 21 H44 L41 48 C40.5 51 37 53 30 53 C23 53 19.5 51 19 48 Z" fill="#3E2A20" stroke="#2C1E16" stroke-width="2.5"/>
+                  <path d="M44 26 H49 C52.5 26 55 28.5 55 32 C55 35.5 52.5 38 49 38 H42.5" fill="none" stroke="#2C1E16" stroke-width="2.5" stroke-linecap="round"/>
+                  <ellipse cx="30" cy="21" rx="14" ry="3.5" fill="#1E130D" stroke="#2C1E16" stroke-width="2"/>
+                </svg>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-base text-espresso leading-snug">Americano （A)<br><span class="text-xs font-sans font-semibold text-roast">美式咖啡</span></h4>
+                <span class="inline-block font-mono font-bold text-xs px-2.5 py-0.5 rounded-full bg-caramel/15 text-caramelDark mt-1">$15.00 / cup 杯</span>
+              </div>
+
+              <div id="line-price-americano" class="mt-2 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-cream border border-espresso/10 text-roast w-full">
+                0 × $15.00 = $0.00
+              </div>
+
+              <div id="visual-americano" class="min-h-[22px] flex flex-wrap items-center justify-center gap-0.5 my-2 text-sm" aria-hidden="true"></div>
+
+              <div class="flex items-center justify-center gap-2 mt-1">
+                <button type="button" onclick="adjustDrink('americano', -1)" class="btn-tactile w-9 h-9 rounded-xl bg-cream hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso flex items-center justify-center" aria-label="Decrease Americano （A) 減少美式咖啡">−</button>
+                <input type="number" id="qty-americano" min="0" max="20" value="0" onchange="setDrinkQuantity('americano', this.value)" oninput="setDrinkQuantity('americano', this.value)" class="font-mono font-bold text-lg w-12 h-9 text-center rounded-xl bg-cream border border-espresso/15 text-espresso focus:outline-none focus:border-caramel" aria-label="Americano （A) quantity 美式咖啡數量" />
+                <button type="button" onclick="adjustDrink('americano', 1)" class="btn-tactile w-9 h-9 rounded-xl bg-caramel hover:bg-caramelDark text-white font-bold text-lg flex items-center justify-center shadow-xs" aria-label="Increase Americano （A) 增加美式咖啡">+</button>
+              </div>
+            </div>
+
+            <!-- 4. Mocha (M) ($15.00) -->
+            <div id="card-mocha" class="rounded-2xl bg-parchment border border-espresso/10 p-4 flex flex-col items-center text-center justify-between hover:border-caramel/50 transition-colors">
+              <div class="w-14 h-14 mb-1 flex items-center justify-center">
+                <svg viewBox="0 0 64 64" class="w-13 h-13">
+                  <ellipse cx="31" cy="54" rx="18" ry="4" fill="#D8CBB8"/>
+                  <path d="M16 22 H44 L41 48 C40.5 51 37 53 30 53 C23 53 19.5 51 19 48 Z" fill="#6F3E26" stroke="#2C1E16" stroke-width="2.5"/>
+                  <path d="M44 26 H49 C52.5 26 55 28.5 55 32 C55 35.5 52.5 38 49 38 H42.5" fill="none" stroke="#2C1E16" stroke-width="2.5" stroke-linecap="round"/>
+                  <path d="M18 22 C21 15 39 15 42 22 Z" fill="#FFFDF9" stroke="#2C1E16" stroke-width="2"/>
+                  <path d="M23 19 Q30 16 37 19" fill="none" stroke="#4A2511" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-base text-espresso leading-snug">Mocha (M)<br><span class="text-xs font-sans font-semibold text-roast">摩卡咖啡</span></h4>
+                <span class="inline-block font-mono font-bold text-xs px-2.5 py-0.5 rounded-full bg-caramel/15 text-caramelDark mt-1">$15.00 / cup 杯</span>
+              </div>
+
+              <div id="line-price-mocha" class="mt-2 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-cream border border-espresso/10 text-roast w-full">
+                0 × $15.00 = $0.00
+              </div>
+
+              <div id="visual-mocha" class="min-h-[22px] flex flex-wrap items-center justify-center gap-0.5 my-2 text-sm" aria-hidden="true"></div>
+
+              <div class="flex items-center justify-center gap-2 mt-1">
+                <button type="button" onclick="adjustDrink('mocha', -1)" class="btn-tactile w-9 h-9 rounded-xl bg-cream hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso flex items-center justify-center" aria-label="Decrease Mocha (M) 減少摩卡咖啡">−</button>
+                <input type="number" id="qty-mocha" min="0" max="20" value="0" onchange="setDrinkQuantity('mocha', this.value)" oninput="setDrinkQuantity('mocha', this.value)" class="font-mono font-bold text-lg w-12 h-9 text-center rounded-xl bg-cream border border-espresso/15 text-espresso focus:outline-none focus:border-caramel" aria-label="Mocha (M) quantity 摩卡咖啡數量" />
+                <button type="button" onclick="adjustDrink('mocha', 1)" class="btn-tactile w-9 h-9 rounded-xl bg-caramel hover:bg-caramelDark text-white font-bold text-lg flex items-center justify-center shadow-xs" aria-label="Increase Mocha (M) 增加摩卡咖啡">+</button>
+              </div>
+            </div>
+
+            <!-- 5. Chocolate (CH) ($15.00) -->
+            <div id="card-chocolate" class="rounded-2xl bg-parchment border border-espresso/10 p-4 flex flex-col items-center text-center justify-between hover:border-caramel/50 transition-colors">
+              <div class="w-14 h-14 mb-1 flex items-center justify-center">
+                <svg viewBox="0 0 64 64" class="w-13 h-13">
+                  <ellipse cx="31" cy="54" rx="18" ry="4" fill="#D8CBB8"/>
+                  <path d="M16 22 H44 L41 48 C40.5 51 37 53 30 53 C23 53 19.5 51 19 48 Z" fill="#5A321E" stroke="#2C1E16" stroke-width="2.5"/>
+                  <path d="M44 26 H49 C52.5 26 55 28.5 55 32 C55 35.5 52.5 38 49 38 H42.5" fill="none" stroke="#2C1E16" stroke-width="2.5" stroke-linecap="round"/>
+                  <rect x="22" y="18" width="6" height="5" rx="1.5" fill="#FFFDF9" stroke="#2C1E16" stroke-width="1.8"/>
+                  <rect x="31" y="17" width="6" height="5" rx="1.5" fill="#FFFDF9" stroke="#2C1E16" stroke-width="1.8"/>
+                </svg>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-base text-espresso leading-snug">Chocolate (CH)<br><span class="text-xs font-sans font-semibold text-roast">巧克力</span></h4>
+                <span class="inline-block font-mono font-bold text-xs px-2.5 py-0.5 rounded-full bg-caramel/15 text-caramelDark mt-1">$15.00 / cup 杯</span>
+              </div>
+
+              <div id="line-price-chocolate" class="mt-2 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-cream border border-espresso/10 text-roast w-full">
+                0 × $15.00 = $0.00
+              </div>
+
+              <div id="visual-chocolate" class="min-h-[22px] flex flex-wrap items-center justify-center gap-0.5 my-2 text-sm" aria-hidden="true"></div>
+
+              <div class="flex items-center justify-center gap-2 mt-1">
+                <button type="button" onclick="adjustDrink('chocolate', -1)" class="btn-tactile w-9 h-9 rounded-xl bg-cream hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso flex items-center justify-center" aria-label="Decrease Chocolate (CH) 減少巧克力">−</button>
+                <input type="number" id="qty-chocolate" min="0" max="20" value="0" onchange="setDrinkQuantity('chocolate', this.value)" oninput="setDrinkQuantity('chocolate', this.value)" class="font-mono font-bold text-lg w-12 h-9 text-center rounded-xl bg-cream border border-espresso/15 text-espresso focus:outline-none focus:border-caramel" aria-label="Chocolate (CH) quantity 巧克力數量" />
+                <button type="button" onclick="adjustDrink('chocolate', 1)" class="btn-tactile w-9 h-9 rounded-xl bg-caramel hover:bg-caramelDark text-white font-bold text-lg flex items-center justify-center shadow-xs" aria-label="Increase Chocolate (CH) 增加巧克力">+</button>
+              </div>
+            </div>
+
+            <!-- 6. Matcha Latte (ML) ($15.00) -->
+            <div id="card-matcha" class="rounded-2xl bg-parchment border border-espresso/10 p-4 flex flex-col items-center text-center justify-between hover:border-caramel/50 transition-colors">
+              <div class="w-14 h-14 mb-1 flex items-center justify-center">
+                <svg viewBox="0 0 64 64" class="w-13 h-13">
+                  <ellipse cx="31" cy="54" rx="18" ry="4" fill="#D8CBB8"/>
+                  <path d="M16 22 H44 L41 48 C40.5 51 37 53 30 53 C23 53 19.5 51 19 48 Z" fill="#6E9F5E" stroke="#2C1E16" stroke-width="2.5"/>
+                  <path d="M44 26 H49 C52.5 26 55 28.5 55 32 C55 35.5 52.5 38 49 38 H42.5" fill="none" stroke="#2C1E16" stroke-width="2.5" stroke-linecap="round"/>
+                  <ellipse cx="30" cy="22" rx="14" ry="3.8" fill="#E6F2DF" stroke="#2C1E16" stroke-width="2"/>
+                  <circle cx="30" cy="22" r="2.2" fill="#4A7C59"/>
+                </svg>
+              </div>
+              <div>
+                <h4 class="font-display font-bold text-base text-espresso leading-snug">Matcha Latte (ML)<br><span class="text-xs font-sans font-semibold text-roast">抹茶拿鐵</span></h4>
+                <span class="inline-block font-mono font-bold text-xs px-2.5 py-0.5 rounded-full bg-caramel/15 text-caramelDark mt-1">$15.00 / cup 杯</span>
+              </div>
+
+              <div id="line-price-matcha" class="mt-2 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-cream border border-espresso/10 text-roast w-full">
+                0 × $15.00 = $0.00
+              </div>
+
+              <div id="visual-matcha" class="min-h-[22px] flex flex-wrap items-center justify-center gap-0.5 my-2 text-sm" aria-hidden="true"></div>
+
+              <div class="flex items-center justify-center gap-2 mt-1">
+                <button type="button" onclick="adjustDrink('matcha', -1)" class="btn-tactile w-9 h-9 rounded-xl bg-cream hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso flex items-center justify-center" aria-label="Decrease Matcha Latte (ML) 減少抹茶拿鐵">−</button>
+                <input type="number" id="qty-matcha" min="0" max="20" value="0" onchange="setDrinkQuantity('matcha', this.value)" oninput="setDrinkQuantity('matcha', this.value)" class="font-mono font-bold text-lg w-12 h-9 text-center rounded-xl bg-cream border border-espresso/15 text-espresso focus:outline-none focus:border-caramel" aria-label="Matcha Latte (ML) quantity 抹茶拿鐵數量" />
+                <button type="button" onclick="adjustDrink('matcha', 1)" class="btn-tactile w-9 h-9 rounded-xl bg-caramel hover:bg-caramelDark text-white font-bold text-lg flex items-center justify-center shadow-xs" aria-label="Increase Matcha Latte (ML) 增加抹茶拿鐵">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Selected Drinks Tray & Synchronized Subtotal -->
+          <div class="rounded-2xl bg-parchment border border-espresso/10 p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-roast">Selected Drinks Tray 已選飲品托盤</span>
+              <div class="flex items-center gap-2">
+                <span id="p1-total-cups-badge" class="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-cream border border-espresso/10 text-espresso">
+                  0 Drinks 杯飲品
+                </span>
+                <span id="p1-synced-subtotal-badge" class="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-sageLight border border-sage/30 text-sage">
+                  Synced Total 同步總額: $0.00
+                </span>
+              </div>
+            </div>
+            <div id="p1-tray-visual" class="min-h-[32px] flex flex-wrap items-center gap-2">
+              <span class="text-xs text-roast/70 italic">Tray is empty — choose your drink amounts above... 托盤目前為空 — 請在上方選擇飲品數量...</span>
+            </div>
+          </div>
+
+          <!-- Proceed to Page 2 (Coffee Size) Button -->
+          <div class="pt-1">
+            <button type="button" id="p1-next-btn" onclick="proceedToPage2()" class="btn-tactile w-full py-4 px-6 rounded-xl bg-sage hover:bg-[#3D684A] text-white font-bold text-sm sm:text-base shadow-md flex items-center justify-center gap-2">
+              <span>Confirm Coffee &amp; Choose Size (Page 2) 確認飲品並選擇杯型（第 2 頁） →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 2: CHOOSE COFFEE SIZE (SHORT, TALL, GRANDE, VENTI)             -->
+    <!-- =================================================================== -->
+    <section id="page-2" class="page-view hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-caramel">Page 2 of 4 • Cup Size Selection 第 2 頁（共 4 頁）• 選擇杯型大小</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-espresso">Choose Coffee Size 選擇咖啡杯型大小</h2>
+        </div>
+        <button type="button" onclick="goToPage(1)" class="btn-tactile py-2 px-3.5 rounded-xl bg-cream hover:bg-latteFoam text-espresso font-semibold text-xs sm:text-sm border border-espresso/15">
+          ← Back to Page 1 (Change Drinks) 返回第 1 頁（更改飲品）
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left Column: Barista Language Card for Size & Selected Order Preview -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-latteFoam border-2 border-caramel/30 flex items-center justify-center text-2xl shadow-inner shrink-0">
+                🗣️
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="font-display font-bold text-lg text-espresso">Barista Language</h3>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-caramel/15 text-caramelDark">
+                    Size Prompt 杯型用語
+                  </span>
+                </div>
+                <p class="text-xs text-roast mt-0.5">
+                  Ask Customer for Cup Size 詢問顧客所需杯型大小
+                </p>
+              </div>
+            </div>
+
+            <div class="bg-parchment rounded-2xl p-4 border border-espresso/10 space-y-1.5">
+              <p class="text-base sm:text-lg text-espresso leading-relaxed font-bold">
+                "What size would you like? Short, Tall, Grande or Venti?"
+              </p>
+              <p class="text-sm text-roast font-semibold leading-relaxed">
+                「請問您想要什麼杯型？小杯、中杯、大杯還是特大杯？」
+              </p>
+            </div>
+          </div>
+
+          <!-- Selected Drinks & Size Summary Card -->
+          <div class="bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="font-display font-bold text-base text-espresso">Selected Order 已選飲品</h4>
+              <span id="size-selected-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sageLight text-sage">
+                Tall 中杯
+              </span>
+            </div>
+            <div id="size-order-summary" class="space-y-2 text-xs sm:text-sm">
+              <!-- Populated dynamically -->
+            </div>
+            <div class="pt-2.5 border-t border-espresso/10 flex items-center justify-between font-mono text-sm font-bold text-espresso">
+              <span>Order Total 訂單總額:</span>
+              <span id="size-page-total" class="text-sage">$0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: 4 Coffee Size Options -->
+        <div class="lg:col-span-7 bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-5">
+          <div>
+            <h3 class="font-display font-bold text-lg text-espresso">Select Cup Size 選擇杯型容量</h3>
+            <p class="text-xs text-roast mt-0.5">Choose one of the four cup sizes below. 請選擇以下其中一種咖啡杯型大小。</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <!-- 1. Short 小杯 -->
+            <button type="button" id="size-card-short" onclick="selectCoffeeSize('short')" class="size-option-card btn-tactile rounded-2xl bg-parchment border border-espresso/10 p-4 flex items-center gap-4 text-left hover:border-caramel/50 transition-all">
+              <div class="w-14 h-14 rounded-2xl bg-cream border border-espresso/10 flex items-end justify-center pb-2 shrink-0">
+                <svg viewBox="0 0 48 48" class="w-8 h-8">
+                  <path d="M13 18 H35 L32 40 H16 Z" fill="#C87D4B" stroke="#2C1E16" stroke-width="2.5" stroke-linejoin="round"/>
+                  <rect x="11" y="14" width="26" height="4" rx="1.5" fill="#FFFDF9" stroke="#2C1E16" stroke-width="2"/>
+                </svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="font-display font-bold text-lg text-espresso">Short 小杯</div>
+                <div class="font-mono text-xs font-semibold text-caramelDark mt-0.5">8 oz • ~236 ml</div>
+                <div class="text-xs text-roast mt-1">Compact cup 迷你精緻容量</div>
+              </div>
+            </button>
+
+            <!-- 2. Tall 中杯 -->
+            <button type="button" id="size-card-tall" onclick="selectCoffeeSize('tall')" class="size-option-card btn-tactile rounded-2xl bg-parchment border border-espresso/10 p-4 flex items-center gap-4 text-left hover:border-caramel/50 transition-all">
+              <div class="w-14 h-14 rounded-2xl bg-cream border border-espresso/10 flex items-end justify-center pb-2 shrink-0">
+                <svg viewBox="0 0 48 48" class="w-9 h-9">
+                  <path d="M13 14 H35 L32 42 H16 Z" fill="#C87D4B" stroke="#2C1E16" stroke-width="2.5" stroke-linejoin="round"/>
+                  <rect x="11" y="10" width="26" height="4" rx="1.5" fill="#FFFDF9" stroke="#2C1E16" stroke-width="2"/>
+                </svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="font-display font-bold text-lg text-espresso">Tall 中杯</div>
+                <div class="font-mono text-xs font-semibold text-caramelDark mt-0.5">12 oz • ~355 ml</div>
+                <div class="text-xs text-roast mt-1">Standard cup 標準日常容量</div>
+              </div>
+            </button>
+
+            <!-- 3. Grande 大杯 -->
+            <button type="button" id="size-card-grande" onclick="selectCoffeeSize('grande')" class="size-option-card btn-tactile rounded-2xl bg-parchment border border-espresso/10 p-4 flex items-center gap-4 text-left hover:border-caramel/50 transition-all">
+              <div class="w-14 h-14 rounded-2xl bg-cream border border-espresso/10 flex items-end justify-center pb-2 shrink-0">
+                <svg viewBox="0 0 48 48" class="w-10 h-10">
+                  <path d="M12 10 H36 L33 43 H15 Z" fill="#C87D4B" stroke="#2C1E16" stroke-width="2.5" stroke-linejoin="round"/>
+                  <rect x="10" y="6" width="28" height="4" rx="1.5" fill="#FFFDF9" stroke="#2C1E16" stroke-width="2"/>
+                </svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="font-display font-bold text-lg text-espresso">Grande 大杯</div>
+                <div class="font-mono text-xs font-semibold text-caramelDark mt-0.5">16 oz • ~473 ml</div>
+                <div class="text-xs text-roast mt-1">Generous cup 飽滿暢飲容量</div>
+              </div>
+            </button>
+
+            <!-- 4. Venti 特大杯 -->
+            <button type="button" id="size-card-venti" onclick="selectCoffeeSize('venti')" class="size-option-card btn-tactile rounded-2xl bg-parchment border border-espresso/10 p-4 flex items-center gap-4 text-left hover:border-caramel/50 transition-all">
+              <div class="w-14 h-14 rounded-2xl bg-cream border border-espresso/10 flex items-end justify-center pb-1.5 shrink-0">
+                <svg viewBox="0 0 48 48" class="w-11 h-11">
+                  <path d="M11 7 H37 L33.5 44 H14.5 Z" fill="#C87D4B" stroke="#2C1E16" stroke-width="2.5" stroke-linejoin="round"/>
+                  <rect x="9" y="3" width="30" height="4" rx="1.5" fill="#FFFDF9" stroke="#2C1E16" stroke-width="2"/>
+                </svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="font-display font-bold text-lg text-espresso">Venti 特大杯</div>
+                <div class="font-mono text-xs font-semibold text-caramelDark mt-0.5">20 oz • ~591 ml</div>
+                <div class="text-xs text-roast mt-1">Extra large cup 超大滿足容量</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Confirm Size & Proceed to Page 3 (Check Price) Button -->
+          <div class="pt-1">
+            <button type="button" id="size-next-btn" onclick="proceedToPricePage()" class="btn-tactile w-full py-4 px-6 rounded-xl bg-sage hover:bg-[#3D684A] text-white font-bold text-sm sm:text-base shadow-md flex items-center justify-center gap-2">
+              <span>Confirm Size &amp; Go to Page 3 (Check Price) 確認杯型並前往第 3 頁（核對價格） →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 3: CHECK THE PRICE WITH THE CUSTOMER (SYNCHRONIZED REGISTER)   -->
+    <!-- =================================================================== -->
+    <section id="page-3" class="page-view hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-caramel">Page 3 of 4 • Synchronized Price Verification 第 3 頁（共 4 頁）• 同步價格核對</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-espresso">Check the Price with the Customer 與顧客核對價格</h2>
+        </div>
+        <button type="button" onclick="goToPage(2)" class="btn-tactile py-2 px-3.5 rounded-xl bg-cream hover:bg-latteFoam text-espresso font-semibold text-xs sm:text-sm border border-espresso/15">
+          ← Back to Page 2 (Change Size) 返回第 2 頁（更改杯型）
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left Column: Menu Board, Calculator & Barista Language Card -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- Menu Board (All 6 Drinks at HK$15.00 Each) -->
+          <div class="rounded-2xl bg-espresso text-cream p-5 shadow-md border-4 border-caramel/60">
+            <div class="flex items-center justify-between border-b border-cream/15 pb-3 mb-3">
+              <div>
+                <span class="text-[10px] uppercase tracking-widest text-caramel font-bold">HK$15.00 Each 每杯港幣 $15</span>
+                <h3 class="font-display font-bold text-xl text-cream">Café Menu Board 咖啡閣餐牌</h3>
+              </div>
+              <span class="text-2xl">📋</span>
+            </div>
+            <ul class="space-y-2.5 font-mono text-sm">
+              <li class="flex items-center justify-between">
+                <span class="flex items-center gap-2"><span class="text-caramel">🥛</span> Latte (L)</span>
+                <span class="flex-1 border-b border-dotted border-cream/25 mx-2"></span>
+                <span class="font-bold text-amber-200">$15.00</span>
+              </li>
+              <li class="flex items-center justify-between">
+                <span class="flex items-center gap-2"><span class="text-caramel">☕</span> Cappuccino （C)</span>
+                <span class="flex-1 border-b border-dotted border-cream/25 mx-2"></span>
+                <span class="font-bold text-amber-200">$15.00</span>
+              </li>
+              <li class="flex items-center justify-between">
+                <span class="flex items-center gap-2"><span class="text-caramel">🖤</span> Americano （A)</span>
+                <span class="flex-1 border-b border-dotted border-cream/25 mx-2"></span>
+                <span class="font-bold text-amber-200">$15.00</span>
+              </li>
+              <li class="flex items-center justify-between">
+                <span class="flex items-center gap-2"><span class="text-caramel">🤎</span> Mocha (M)</span>
+                <span class="flex-1 border-b border-dotted border-cream/25 mx-2"></span>
+                <span class="font-bold text-amber-200">$15.00</span>
+              </li>
+              <li class="flex items-center justify-between">
+                <span class="flex items-center gap-2"><span class="text-caramel">🍫</span> Chocolate (CH)</span>
+                <span class="flex-1 border-b border-dotted border-cream/25 mx-2"></span>
+                <span class="font-bold text-amber-200">$15.00</span>
+              </li>
+              <li class="flex items-center justify-between">
+                <span class="flex items-center gap-2"><span class="text-caramel">🍵</span> Matcha Latte (ML)</span>
+                <span class="flex-1 border-b border-dotted border-cream/25 mx-2"></span>
+                <span class="font-bold text-amber-200">$15.00</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Synchronized Price × Number Breakdown -->
+          <div class="bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-display font-bold text-base text-espresso">Calculator</h4>
+              <span id="p2-size-pill" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sageLight text-sage">Tall 中杯</span>
+            </div>
+            <div id="p2-verified-list" class="space-y-2 text-sm">
+              <!-- Populated dynamically -->
+            </div>
+            <div class="pt-2.5 border-t border-espresso/10 flex justify-between items-center font-mono text-sm sm:text-base font-bold text-sage">
+              <span>total:</span>
+              <span id="p2-math-total">$0.00</span>
+            </div>
+          </div>
+
+          <!-- Barista Language Card (Synchronized with Real Coffee Price) -->
+          <div class="bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-latteFoam border border-caramel/30 flex items-center justify-center text-lg shrink-0">
+                  🗣️
+                </div>
+                <h4 class="font-display font-bold text-base text-espresso">Barista language</h4>
+              </div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-caramel/15 text-caramelDark">Bilingual 雙語提示</span>
+            </div>
+            <div class="rounded-2xl bg-parchment border border-espresso/10 p-4">
+              <p id="p2-barista-language-text" class="text-lg sm:text-xl font-bold text-espresso leading-relaxed">
+                0.00 dollars please
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: POS Register Calculator & Separated Check Price with Customer Card -->
+        <div class="lg:col-span-7 space-y-4">
+          <!-- POS Register Calculator Card -->
+          <div class="bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display font-bold text-lg text-espresso">POS Register Calculator 收銀機計算器</h3>
+                <p class="text-xs text-roast">Verify or enter the synchronized customer quote. 核對或輸入同步顧客報價。</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="matchSyncedTotal()" class="btn-tactile px-3 py-1.5 rounded-xl bg-sageLight hover:bg-sage/20 text-sage font-bold text-xs border border-sage/30">
+                  Sync to Order Total 同步訂單總額
+                </button>
+                <button type="button" onclick="clearPriceRegister()" class="btn-tactile px-3 py-1.5 rounded-xl bg-parchment hover:bg-latteFoam text-roast font-semibold text-xs border border-espresso/15">
+                  Clear 清除
+                </button>
+              </div>
+            </div>
+
+            <!-- Digital Register Display -->
+            <div class="rounded-2xl bg-espresso text-cream p-4 border-2 border-caramel/50 flex items-center justify-between">
+              <span class="text-xs uppercase tracking-wider text-amber-200/80 font-semibold">Register Total 收銀機金額</span>
+              <span id="p2-register-display" class="font-mono text-2xl sm:text-3xl font-bold text-amber-300">$0.00</span>
+            </div>
+
+            <!-- Quick Drink Price Add Buttons ($15.00 HKD Multiples) -->
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              <button type="button" onclick="addRegisterCents(1500)" class="btn-tactile py-2 px-2 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-mono text-xs font-bold text-espresso">
+                +$15.00 (1)
+              </button>
+              <button type="button" onclick="addRegisterCents(3000)" class="btn-tactile py-2 px-2 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-mono text-xs font-bold text-espresso">
+                +$30.00 (2)
+              </button>
+              <button type="button" onclick="addRegisterCents(4500)" class="btn-tactile py-2 px-2 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-mono text-xs font-bold text-espresso">
+                +$45.00 (3)
+              </button>
+              <button type="button" onclick="addRegisterCents(6000)" class="btn-tactile py-2 px-2 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-mono text-xs font-bold text-espresso">
+                +$60.00 (4)
+              </button>
+              <button type="button" onclick="addRegisterCents(7500)" class="btn-tactile col-span-2 sm:col-span-1 py-2 px-2 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-mono text-xs font-bold text-espresso">
+                +$75.00 (5)
+              </button>
+            </div>
+
+            <!-- 3-Column Numeric Keypad -->
+            <div class="grid grid-cols-3 gap-2 font-mono">
+              <button type="button" onclick="pressKeypad('1')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">1</button>
+              <button type="button" onclick="pressKeypad('2')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">2</button>
+              <button type="button" onclick="pressKeypad('3')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">3</button>
+              <button type="button" onclick="pressKeypad('4')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">4</button>
+              <button type="button" onclick="pressKeypad('5')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">5</button>
+              <button type="button" onclick="pressKeypad('6')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">6</button>
+              <button type="button" onclick="pressKeypad('7')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">7</button>
+              <button type="button" onclick="pressKeypad('8')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">8</button>
+              <button type="button" onclick="pressKeypad('9')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">9</button>
+              <button type="button" onclick="pressKeypad('.')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">.</button>
+              <button type="button" onclick="pressKeypad('0')" class="btn-tactile py-3 rounded-xl bg-parchment hover:bg-latteFoam border border-espresso/15 font-bold text-lg text-espresso">0</button>
+              <button type="button" onclick="pressKeypad('DEL')" class="btn-tactile py-3 rounded-xl bg-latteFoam hover:bg-espresso/15 border border-espresso/15 font-bold text-base text-espresso" aria-label="Backspace 退格">⌫</button>
+            </div>
+          </div>
+
+          <!-- Separated Card: Check price with customer -->
+          <div class="bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-display font-bold text-lg text-espresso">Check price with customer</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-caramel/15 text-caramelDark">Step 3 Verification 第三步核對</span>
+            </div>
+
+            <div id="p2-reaction-box" class="rounded-2xl p-4 bg-parchment border border-espresso/10 transition-all duration-300">
+              <div class="flex items-start gap-3">
+                <span id="p2-reaction-icon" class="text-2xl mt-0.5">🗣️</span>
+                <div class="flex-1 space-y-1">
+                  <p id="p2-reaction-text" class="text-lg sm:text-xl font-bold text-espresso leading-relaxed">
+                    0.00 dollars please
+                  </p>
+                  <p id="p2-reaction-subtext" class="text-xs sm:text-sm text-roast leading-relaxed">
+                    Click "Check Price with Customer" to confirm. 點擊「與顧客核對價格」以確認。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <button type="button" id="p2-quote-btn" onclick="quotePriceToCustomer()" class="btn-tactile py-3.5 px-4 rounded-xl bg-caramel hover:bg-caramelDark text-white font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2">
+                <span>🗣️ Check Price with Customer 與顧客核對價格</span>
+              </button>
+              <button type="button" id="p2-next-btn" onclick="goToPage(4)" disabled class="btn-tactile py-3.5 px-4 rounded-xl bg-sage hover:bg-[#3D684A] disabled:opacity-45 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2">
+                <span>Confirm &amp; Go to Page 4 確認並前往第 4 頁 →</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 4: CHECK THE BILL DETAILS & PAY WITH HONG KONG PAYMENT METHODS -->
+    <!-- =================================================================== -->
+    <section id="page-4" class="page-view hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-caramel">Page 4 of 4 • Bill Details &amp; Hong Kong Payment 第 4 頁（共 4 頁）• 賬單詳情及香港付款方式</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-espresso">Check the Bill &amp; Pay the Money 核對賬單及付款</h2>
+        </div>
+        <button type="button" onclick="goToPage(3)" class="btn-tactile py-2 px-3.5 rounded-xl bg-cream hover:bg-latteFoam text-espresso font-semibold text-xs sm:text-sm border border-espresso/15">
+          ← Back to Page 3 (Check Price) 返回第 3 頁（核對價格）
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Bill Details Only (Thermal Receipt) & Barista Language Card -->
+        <div class="lg:col-span-5 pt-2 pb-2 space-y-6">
+          <div class="receipt-paper rounded-sm p-6 border-x border-espresso/10 font-mono text-espresso relative">
+            <!-- PAID Rubber Stamp Overlay -->
+            <div id="p3-paid-stamp" class="hidden pointer-events-none select-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 border-4 border-sage text-sage font-display font-bold text-2xl sm:text-3xl px-5 py-2 rounded-xl tracking-widest uppercase bg-cream/90 shadow-md">
+              PAID 已付款
+            </div>
+
+            <div class="text-center border-b border-dashed border-espresso/25 pb-4 mb-4">
+              <div class="font-display font-bold text-xl tracking-tight text-espresso">Cafe De La Salle NT</div>
+              <div class="text-[11px] uppercase tracking-widest text-roast mt-0.5">Bill Details 賬單詳情</div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-roast mb-1.5">
+              <span>Order 訂單編號:</span>
+              <span id="p3-receipt-order" class="font-bold text-espresso">#101</span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-roast mb-3">
+              <span>Cup Size 杯型大小:</span>
+              <span id="p3-receipt-size" class="font-bold text-espresso">Tall 中杯</span>
+            </div>
+
+            <!-- Synchronized Itemized Bill Lines -->
+            <div id="p3-receipt-items" class="space-y-2.5 py-3 border-y border-dashed border-espresso/25 text-xs sm:text-sm">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Subtotal, Payment Method & Total Bill -->
+            <div class="pt-3 space-y-2 text-xs sm:text-sm">
+              <div class="flex items-center justify-between text-roast">
+                <span>Subtotal 小計:</span>
+                <span id="p3-receipt-subtotal" class="font-bold text-espresso">$0.00</span>
+              </div>
+              <div class="flex items-center justify-between text-roast">
+                <span>Payment Method 付款方式:</span>
+                <span id="p3-receipt-method" class="font-bold text-espresso text-right">Not Selected 尚未選擇</span>
+              </div>
+              <div class="pt-2.5 mt-2 border-t-2 border-espresso flex items-center justify-between text-base sm:text-lg font-bold text-espresso">
+                <span>Total Bill 賬單總額:</span>
+                <span id="p3-receipt-total" class="text-sage">$0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Barista Language Card on Page 4 -->
+          <div class="bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-latteFoam border border-caramel/30 flex items-center justify-center text-lg shrink-0">
+                  🗣️
+                </div>
+                <h3 class="font-display font-bold text-base text-espresso">Barista Language</h3>
+              </div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-caramel/15 text-caramelDark">Payment Prompt 付款用語</span>
+            </div>
+            <div class="rounded-2xl bg-parchment border border-espresso/10 p-4 space-y-1.5">
+              <p class="text-base sm:text-lg font-bold text-espresso leading-relaxed">
+                "How would you like to pay? We accept cash and electronic payment"
+              </p>
+              <p class="text-sm sm:text-base font-semibold text-roast leading-relaxed">
+                「請問您想如何付款？我們接受現金及電子支付。」
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Hong Kong Payment Methods with Icons -->
+        <div class="lg:col-span-7 bg-cream rounded-2xl border border-espresso/10 p-5 shadow-sm space-y-5">
+          <div>
+            <h3 class="font-display font-bold text-lg text-espresso">Select Payment Method (Hong Kong) 選擇香港付款方式</h3>
+            <p class="text-xs text-roast mt-0.5">Choose one of the 5 payment methods below to settle the bill. 請選擇以下其中一種付款方式結賬。</p>
+          </div>
+
+          <!-- 5 Hong Kong Payment Method Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- 1. Cash 現金 -->
+            <button type="button" id="pay-method-cash" onclick="selectPaymentMethod('cash')" class="pay-method-card btn-tactile flex items-center gap-3.5 p-3.5 rounded-2xl border border-espresso/10 bg-parchment hover:border-caramel/50 text-left transition-all">
+              <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  <path d="M6 12h.01M18 12h.01" />
+                </svg>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-espresso">Cash 現金</div>
+                <div class="text-xs text-roast">Hong Kong Dollar (HKD) 港幣</div>
+              </div>
+            </button>
+
+            <!-- 2. Alipay 支付寶 (AlipayHK) -->
+            <button type="button" id="pay-method-alipay" onclick="selectPaymentMethod('alipay')" class="pay-method-card btn-tactile flex items-center gap-3.5 p-3.5 rounded-2xl border border-espresso/10 bg-parchment hover:border-caramel/50 text-left transition-all">
+              <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="4" />
+                  <path d="M7 9h10M12 6v6M8 16c2.5-1.5 5.5-1.5 8 0M9 12c1.5 2 4.5 3.5 7 4" />
+                </svg>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-espresso">Alipay 支付寶</div>
+                <div class="text-xs text-roast">AlipayHK QR Code 香港支付寶</div>
+              </div>
+            </button>
+
+            <!-- 3. WeChat Pay 微信支付 -->
+            <button type="button" id="pay-method-wechat" onclick="selectPaymentMethod('wechat')" class="pay-method-card btn-tactile flex items-center gap-3.5 p-3.5 rounded-2xl border border-espresso/10 bg-parchment hover:border-caramel/50 text-left transition-all">
+              <div class="w-11 h-11 rounded-xl bg-green-100 text-green-600 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 11a4 4 0 1 0-4-4c0 1 .35 1.92.94 2.65L5 12l2.35-.94c.5.2 1.06.31 1.65.31" />
+                  <path d="M15 19a4.5 4.5 0 1 0-4.5-4.5c0 1.13.42 2.16 1.1 2.95L10.5 20l2.55-1.1c.6.24 1.26.37 1.95.37Z" />
+                </svg>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-espresso">WeChat Pay 微信支付</div>
+                <div class="text-xs text-roast">WeChat Pay HK 香港微信支付</div>
+              </div>
+            </button>
+
+            <!-- 4. Credit Card 信用卡 -->
+            <button type="button" id="pay-method-card" onclick="selectPaymentMethod('card')" class="pay-method-card btn-tactile flex items-center gap-3.5 p-3.5 rounded-2xl border border-espresso/10 bg-parchment hover:border-caramel/50 text-left transition-all">
+              <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="2.5" />
+                  <line x1="2" y1="10" x2="22" y2="10" />
+                  <line x1="6" y1="15" x2="10" y2="15" />
+                </svg>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-espresso">Credit Card 信用卡</div>
+                <div class="text-xs text-roast">Visa / Mastercard / UnionPay</div>
+              </div>
+            </button>
+
+            <!-- 5. Octopus Card 八達通 -->
+            <button type="button" id="pay-method-octopus" onclick="selectPaymentMethod('octopus')" class="pay-method-card btn-tactile sm:col-span-2 flex items-center gap-3.5 p-3.5 rounded-2xl border border-espresso/10 bg-parchment hover:border-caramel/50 text-left transition-all">
+              <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10.5 7.5a3.5 3.5 0 1 1 3 6.66" />
+                  <path d="M13.5 16.5a3.5 3.5 0 1 1-3-6.66" />
+                  <circle cx="12" cy="12" r="9.5" />
+                </svg>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-espresso">Octopus Card 八達通</div>
+                <div class="text-xs text-roast">Hong Kong Contactless Smart Card 香港八達通拍卡</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Payment Status & Tip Feedback Box -->
+          <div id="p3-feedback-box" class="rounded-2xl p-4 bg-parchment border border-espresso/10 transition-all duration-300">
+            <div class="flex items-start gap-3">
+              <span id="p3-feedback-icon" class="text-xl mt-0.5">💳</span>
+              <div class="flex-1 space-y-1.5">
+                <p id="p3-feedback-text" class="text-sm font-medium text-espresso leading-relaxed">
+                  Review the bill details on the left and select a payment method above to pay. 請核對左側賬單詳情，並在上方選擇付款方式進行付款。
+                </p>
+                <span id="p3-tip-badge" class="hidden inline-block font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-sage text-white"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Complete Payment & Serve Next Customer Buttons -->
+          <div class="pt-1">
+            <button type="button" id="p3-complete-btn" onclick="completePayment()" class="btn-tactile w-full py-4 px-6 rounded-xl bg-sage hover:bg-[#3D684A] text-white font-bold text-sm sm:text-base shadow-md flex items-center justify-center gap-2">
+              <span>✅ Confirm Payment &amp; Stamp PAID 確認付款並蓋上「已付款」印章</span>
+            </button>
+            <button type="button" id="p3-next-customer-btn" onclick="startNextCustomer()" class="hidden btn-tactile w-full py-4 px-6 rounded-xl bg-caramel hover:bg-caramelDark text-white font-bold text-sm sm:text-base shadow-md flex items-center justify-center gap-2">
+              <span>☕ Serve Next Customer 服務下一位顧客 →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT: SYNCHRONIZED STATE ENGINE, GEMINI API & AUDIO SYNTHESIZER -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. MENU DEFINITIONS, LANGUAGE HINTS & HONG KONG PAYMENT METHODS
+    // =========================================================================
+    const MENU = {
+      latte:      { name: 'Latte (L)', priceCents: 1500, icon: '🥛' },
+      cappuccino: { name: 'Cappuccino （C)', priceCents: 1500, icon: '☕' },
+      americano:  { name: 'Americano （A)', priceCents: 1500, icon: '🖤' },
+      mocha:      { name: 'Mocha (M)', priceCents: 1500, icon: '🤎' },
+      chocolate:  { name: 'Chocolate (CH)', priceCents: 1500, icon: '🍫' },
+      matcha:     { name: 'Matcha Latte (ML)', priceCents: 1500, icon: '🍵' }
+    };
+
+    const LANGUAGE_HINTS = [
+      'Hello, what would you like? 你想要什麼',
+      'Can I take your order? 請問您要點什麼？'
+    ];
+
+    const PAYMENT_METHODS = {
+      cash:    { label: 'Cash 現金', icon: '💵' },
+      alipay:  { label: 'Alipay 支付寶', icon: '📱' },
+      wechat:  { label: 'WeChat Pay 微信支付', icon: '💬' },
+      card:    { label: 'Credit Card 信用卡', icon: '💳' },
+      octopus: { label: 'Octopus Card 八達通', icon: '🟠' }
+    };
+
+    const COFFEE_SIZES = {
+      short:  { label: 'Short 小杯', oz: '8 oz (~236 ml)' },
+      tall:   { label: 'Tall 中杯', oz: '12 oz (~355 ml)' },
+      grande: { label: 'Grande 大杯', oz: '16 oz (~473 ml)' },
+      venti:  { label: 'Venti 特大杯', oz: '20 oz (~591 ml)' }
+    };
+
+    // =========================================================================
+    // 2. CENTRALIZED APPLICATION STATE
+    // =========================================================================
+    const state = {
+      currentPage: 1,
+      orderNumber: 101,
+      servedCount: 0,
+      totalTipsCents: 0,
+      languageHintIndex: 0,
+      // Page 1: User-chosen quantities for all 6 drinks (0 to 20 each)
+      selectedDrinks: { latte: 0, cappuccino: 0, americano: 0, mocha: 0, chocolate: 0, matcha: 0 },
+      // Page 2: Selected coffee cup size
+      selectedSize: 'tall',
+      sizeConfirmed: false,
+      // Page 3: Register state & price confirmation
+      keypadBuffer: "",
+      registerCents: 0,
+      priceVerified: false,
+      // Page 4: Selected Hong Kong payment method & settlement status
+      selectedPaymentMethod: null,
+      paymentCompleted: false
+    };
+
+    // =========================================================================
+    // 3. WEB AUDIO API SOUND EFFECTS SYNTHESIZER (NO EXTERNAL AUDIO URLS)
+    // =========================================================================
+    const sfx = {
+      muted: false,
+      ctx: null,
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      playTone(freq, duration, type = 'sine', gainVal = 0.08, delay = 0) {
+        if (this.muted) return;
+        try {
+          this.ensureContext();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {
+          // Ignore audio context autoplay restrictions
+        }
+      },
+      playTap() {
+        this.playTone(540, 0.06, 'triangle', 0.06);
+      },
+      playChime() {
+        this.playTone(587.33, 0.14, 'sine', 0.08, 0);
+        this.playTone(880, 0.22, 'sine', 0.09, 0.09);
+      },
+      playError() {
+        this.playTone(220, 0.16, 'sawtooth', 0.06, 0);
+        this.playTone(185, 0.2, 'sawtooth', 0.06, 0.12);
+      },
+      playOctopus() {
+        // Signature Hong Kong Octopus "Dood!" dual-tone beep
+        this.playTone(1046.5, 0.13, 'square', 0.07, 0);
+        this.playTone(1318.5, 0.18, 'square', 0.07, 0.08);
+      },
+      playStamp() {
+        this.playTone(150, 0.12, 'triangle', 0.12, 0);
+        this.playTone(523.25, 0.14, 'sine', 0.08, 0.08);
+        this.playTone(659.25, 0.14, 'sine', 0.08, 0.16);
+        this.playTone(783.99, 0.26, 'sine', 0.09, 0.24);
+      }
+    };
+
+    function toggleMute() {
+      sfx.muted = !sfx.muted;
+      const onIcon = document.getElementById('icon-sound-on');
+      const offIcon = document.getElementById('icon-sound-off');
+      if (onIcon && offIcon) {
+        onIcon.classList.toggle('hidden', sfx.muted);
+        offIcon.classList.toggle('hidden', !sfx.muted);
+      }
+      if (!sfx.muted) {
+        sfx.playTap();
+      }
+    }
+
+    // =========================================================================
+    // 4. GEMINI API INTEGRATION (WITH INSTANT BILINGUAL LOCAL FALLBACK)
+    // =========================================================================
+    const apiKey = "";
+    const GEMINI_MODEL = "gemini-3-flash-preview";
+
+    function setAIStatus(mode, labelText) {
+      const badge = document.getElementById('ai-status-badge');
+      const dot = document.getElementById('ai-status-dot');
+      const text = document.getElementById('ai-status-text');
+      if (!badge || !dot || !text) return;
+
+      text.textContent = labelText;
+      if (mode === 'thinking') {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300";
+        dot.className = "w-2 h-2 rounded-full bg-amber-500 animate-ping";
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sageLight text-sage border border-sage/25";
+        dot.className = "w-2 h-2 rounded-full bg-sage animate-pulse";
+      }
+    }
+
+    async function callGeminiFast(promptText) {
+      if (!apiKey) return null;
+      setAIStatus('thinking', 'AI Verifying AI 核對中...');
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: { temperature: 0.7, maxOutputTokens: 70 }
+          })
+        });
+        clearTimeout(timeoutId);
+        if (!response.ok) return null;
+        const data = await response.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+      } catch (err) {
+        clearTimeout(timeoutId);
+        return null;
+      } finally {
+        setAIStatus('live', 'AI Live 系統運作中');
+      }
+    }
+
+    // =========================================================================
+    // 5. SYNCHRONIZED CURRENCY & ORDER CALCULATION HELPERS
+    // =========================================================================
+    function formatMoney(cents) {
+      return '$' + (cents / 100).toFixed(2);
+    }
+
+    function formatDollarsOnly(cents) {
+      return (cents / 100).toFixed(2);
+    }
+
+    function getSyncedTotalCents() {
+      let sum = 0;
+      for (const key of Object.keys(MENU)) {
+        sum += (state.selectedDrinks[key] || 0) * MENU[key].priceCents;
+      }
+      return sum;
+    }
+
+    function getTotalDrinkCount() {
+      let count = 0;
+      for (const key of Object.keys(MENU)) {
+        count += (state.selectedDrinks[key] || 0);
+      }
+      return count;
+    }
+
+    // =========================================================================
+    // 6. SESSION INITIALIZATION & BARISTA LANGUAGE HINTS
+    // =========================================================================
+    function initCustomerSession() {
+      state.selectedDrinks = { latte: 0, cappuccino: 0, americano: 0, mocha: 0, chocolate: 0, matcha: 0 };
+      state.selectedSize = 'tall';
+      state.sizeConfirmed = false;
+      state.keypadBuffer = "";
+      state.registerCents = 0;
+      state.priceVerified = false;
+      state.selectedPaymentMethod = null;
+      state.paymentCompleted = false;
+
+      const p1Order = document.getElementById('p1-order-num');
+      if (p1Order) p1Order.textContent = `#${state.orderNumber}`;
+
+      const speechEl = document.getElementById('p1-order-speech');
+      if (speechEl) {
+        speechEl.textContent = `"${LANGUAGE_HINTS[state.languageHintIndex]}"`;
+      }
+
+      highlightSelectedSizeCard();
+
+      // Reset Page 3 (Price Check) reaction box
+      const p2Box = document.getElementById('p2-reaction-box');
+      const p2Icon = document.getElementById('p2-reaction-icon');
+      const p2Subtext = document.getElementById('p2-reaction-subtext');
+      const p2NextBtn = document.getElementById('p2-next-btn');
+      if (p2Box) p2Box.className = "rounded-2xl p-4 bg-parchment border border-espresso/10 transition-all duration-300";
+      if (p2Icon) p2Icon.textContent = "🗣️";
+      if (p2Subtext) p2Subtext.textContent = 'Click "Check Price with Customer" to confirm. 點擊「與顧客核對價格」以確認。';
+      if (p2NextBtn) p2NextBtn.disabled = true;
+
+      // Reset Page 4 (Payment) UI
+      document.querySelectorAll('.pay-method-card').forEach(btn => {
+        btn.classList.remove('ring-2', 'ring-caramel', 'bg-caramel/10', 'border-caramel');
+        btn.classList.add('bg-parchment', 'border-espresso/10');
+      });
+
+      const stamp = document.getElementById('p3-paid-stamp');
+      if (stamp) {
+        stamp.classList.add('hidden');
+        stamp.classList.remove('stamp-paid');
+      }
+
+      const p3Box = document.getElementById('p3-feedback-box');
+      const p3Icon = document.getElementById('p3-feedback-icon');
+      const p3Text = document.getElementById('p3-feedback-text');
+      const tipBadge = document.getElementById('p3-tip-badge');
+      const completeBtn = document.getElementById('p3-complete-btn');
+      const nextCustBtn = document.getElementById('p3-next-customer-btn');
+
+      if (p3Box) p3Box.className = "rounded-2xl p-4 bg-parchment border border-espresso/10 transition-all duration-300";
+      if (p3Icon) p3Icon.textContent = "💳";
+      if (p3Text) p3Text.textContent = "Review the bill details on the left and select a payment method above to pay. 請核對左側賬單詳情，並在上方選擇付款方式進行付款。";
+      if (tipBadge) tipBadge.classList.add('hidden');
+      if (completeBtn) completeBtn.classList.remove('hidden');
+      if (nextCustBtn) nextCustBtn.classList.add('hidden');
+
+      syncAllPagesUI();
+    }
+
+    function cycleLanguageHint() {
+      sfx.playTap();
+      state.languageHintIndex = (state.languageHintIndex + 1) % LANGUAGE_HINTS.length;
+      const speechEl = document.getElementById('p1-order-speech');
+      if (speechEl) {
+        speechEl.textContent = `"${LANGUAGE_HINTS[state.languageHintIndex]}"`;
+      }
+    }
+
+    // =========================================================================
+    // 7. PAGE 1: CUSTOM DRINK QUANTITY SELECTION & LIVE SYNCHRONIZATION
+    // =========================================================================
+    function adjustDrink(drinkKey, delta) {
+      const current = state.selectedDrinks[drinkKey] || 0;
+      const next = Math.max(0, Math.min(20, current + delta));
+      if (next === current) return;
+
+      sfx.playTap();
+      state.selectedDrinks[drinkKey] = next;
+      onDrinksChanged();
+    }
+
+    function setDrinkQuantity(drinkKey, rawValue) {
+      let parsed = parseInt(rawValue, 10);
+      if (isNaN(parsed) || parsed < 0) parsed = 0;
+      if (parsed > 20) parsed = 20;
+
+      state.selectedDrinks[drinkKey] = parsed;
+      onDrinksChanged();
+    }
+
+    function resetDrinkSelection() {
+      sfx.playTap();
+      state.selectedDrinks = { latte: 0, cappuccino: 0, americano: 0, mocha: 0, chocolate: 0, matcha: 0 };
+      onDrinksChanged();
+    }
+
+    function onDrinksChanged() {
+      // Automatically keep register & price verification synchronized with chosen coffee counts
+      const syncedCents = getSyncedTotalCents();
+      state.registerCents = syncedCents;
+      state.keypadBuffer = syncedCents > 0 ? (syncedCents / 100).toFixed(2) : "";
+      state.priceVerified = false;
+
+      const p2NextBtn = document.getElementById('p2-next-btn');
+      if (p2NextBtn) p2NextBtn.disabled = true;
+
+      const p2Box = document.getElementById('p2-reaction-box');
+      const p2Icon = document.getElementById('p2-reaction-icon');
+      const p2Subtext = document.getElementById('p2-reaction-subtext');
+      if (p2Box) p2Box.className = "rounded-2xl p-4 bg-parchment border border-espresso/10 transition-all duration-300";
+      if (p2Icon) p2Icon.textContent = "🗣️";
+      if (p2Subtext) p2Subtext.textContent = 'Click "Check Price with Customer" to confirm. 點擊「與顧客核對價格」以確認。';
+
+      syncAllPagesUI();
+    }
+
+    // =========================================================================
+    // 7B. PAGE 2: COFFEE SIZE SELECTION (SHORT, TALL, GRANDE, VENTI)
+    // =========================================================================
+    function highlightSelectedSizeCard() {
+      document.querySelectorAll('.size-option-card').forEach(card => {
+        card.classList.remove('ring-2', 'ring-caramel', 'bg-caramel/10', 'border-caramel');
+        card.classList.add('bg-parchment', 'border-espresso/10');
+      });
+      const activeCard = document.getElementById(`size-card-${state.selectedSize}`);
+      if (activeCard) {
+        activeCard.classList.remove('bg-parchment', 'border-espresso/10');
+        activeCard.classList.add('ring-2', 'ring-caramel', 'bg-caramel/10', 'border-caramel');
+      }
+    }
+
+    function selectCoffeeSize(sizeKey) {
+      if (!COFFEE_SIZES[sizeKey]) return;
+      sfx.playTap();
+      state.selectedSize = sizeKey;
+      state.sizeConfirmed = true;
+      highlightSelectedSizeCard();
+      syncAllPagesUI();
+    }
+
+    function proceedToPricePage() {
+      if (getTotalDrinkCount() === 0) {
+        sfx.playError();
+        goToPage(1);
+        return;
+      }
+      state.sizeConfirmed = true;
+      const syncedCents = getSyncedTotalCents();
+      state.registerCents = syncedCents;
+      state.keypadBuffer = (syncedCents / 100).toFixed(2);
+      goToPage(3);
+    }
+
+    // =========================================================================
+    // 8. MASTER UI SYNCHRONIZER ACROSS PAGES 1, 2, 3 & 4
+    // =========================================================================
+    function syncAllPagesUI() {
+      const totalCents = getSyncedTotalCents();
+      const totalCups = getTotalDrinkCount();
+      const formattedTotal = formatMoney(totalCents);
+      const formattedDollars = formatDollarsOnly(totalCents);
+      const sizeLabel = COFFEE_SIZES[state.selectedSize]?.label || 'Tall 中杯';
+
+      // Header pills
+      const headerTotal = document.getElementById('header-synced-total');
+      const headerTips = document.getElementById('header-tips');
+      const headerServed = document.getElementById('header-served');
+      if (headerTotal) headerTotal.textContent = formattedTotal;
+      if (headerTips) headerTips.textContent = formatMoney(state.totalTipsCents);
+      if (headerServed) headerServed.textContent = state.servedCount;
+
+      // Page 1: Per-drink inputs, line totals, visual cups & summary tray
+      const trayVisual = document.getElementById('p1-tray-visual');
+      if (trayVisual) trayVisual.innerHTML = '';
+
+      for (const [key, item] of Object.entries(MENU)) {
+        const qty = state.selectedDrinks[key] || 0;
+        const lineCents = qty * item.priceCents;
+
+        const qtyInput = document.getElementById(`qty-${key}`);
+        if (qtyInput && document.activeElement !== qtyInput) {
+          qtyInput.value = qty;
+        }
+
+        const linePriceEl = document.getElementById(`line-price-${key}`);
+        if (linePriceEl) {
+          linePriceEl.textContent = `${qty} × ${formatMoney(item.priceCents)} = ${formatMoney(lineCents)}`;
+          linePriceEl.className = qty > 0
+            ? "mt-2 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-sageLight border border-sage/30 text-sage w-full"
+            : "mt-2 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-cream border border-espresso/10 text-roast w-full";
+        }
+
+        const cardEl = document.getElementById(`card-${key}`);
+        if (cardEl) {
+          cardEl.className = qty > 0
+            ? "rounded-2xl bg-parchment border-2 border-caramel p-4 flex flex-col items-center text-center justify-between shadow-xs transition-colors"
+            : "rounded-2xl bg-parchment border border-espresso/10 p-4 flex flex-col items-center text-center justify-between hover:border-caramel/50 transition-colors";
+        }
+
+        const visualEl = document.getElementById(`visual-${key}`);
+        if (visualEl) {
+          visualEl.innerHTML = '';
+          const displayCount = Math.min(qty, 8);
+          for (let i = 0; i < displayCount; i++) {
+            const span = document.createElement('span');
+            span.className = 'cup-pop inline-block';
+            span.textContent = item.icon;
+            visualEl.appendChild(span);
+          }
+          if (qty > 8) {
+            const extra = document.createElement('span');
+            extra.className = 'font-mono text-[11px] font-bold text-caramelDark ml-0.5';
+            extra.textContent = `+${qty - 8}`;
+            visualEl.appendChild(extra);
+          }
+        }
+
+        if (qty > 0 && trayVisual) {
+          const pill = document.createElement('span');
+          pill.className = 'cup-pop inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-cream border border-espresso/10 text-xs font-semibold text-espresso';
+          pill.textContent = `${item.icon} ${qty}× ${item.name} (${formatMoney(lineCents)})`;
+          trayVisual.appendChild(pill);
+        }
+      }
+
+      if (trayVisual && totalCups === 0) {
+        trayVisual.innerHTML = '<span class="text-xs text-roast/70 italic">Tray is empty — choose your drink amounts above... 托盤目前為空 — 請在上方選擇飲品數量...</span>';
+      }
+
+      const cupsBadge = document.getElementById('p1-total-cups-badge');
+      const subtotalBadge = document.getElementById('p1-synced-subtotal-badge');
+      if (cupsBadge) cupsBadge.textContent = `${totalCups} ${totalCups === 1 ? 'Drink' : 'Drinks'} 杯飲品`;
+      if (subtotalBadge) subtotalBadge.textContent = `Synced Total 同步總額: ${formattedTotal}`;
+
+      // Page 2 (Coffee Size): Selected Order & Size Summary
+      highlightSelectedSizeCard();
+      const sizeBadge = document.getElementById('size-selected-badge');
+      if (sizeBadge) sizeBadge.textContent = sizeLabel;
+
+      const sizeOrderSummary = document.getElementById('size-order-summary');
+      if (sizeOrderSummary) {
+        sizeOrderSummary.innerHTML = '';
+        if (totalCups === 0) {
+          sizeOrderSummary.innerHTML = '<p class="text-xs text-roast italic">No drinks selected yet. 未選擇任何飲品。</p>';
+        } else {
+          for (const [key, item] of Object.entries(MENU)) {
+            const qty = state.selectedDrinks[key] || 0;
+            if (qty > 0) {
+              const row = document.createElement('div');
+              row.className = 'flex items-center justify-between font-mono text-xs sm:text-sm text-espresso';
+              row.innerHTML = `
+                <span>${item.icon} ${item.name} × ${qty} <span class="text-caramelDark font-semibold">(${sizeLabel})</span></span>
+                <span class="font-bold">${formatMoney(qty * item.priceCents)}</span>
+              `;
+              sizeOrderSummary.appendChild(row);
+            }
+          }
+        }
+      }
+
+      const sizePageTotal = document.getElementById('size-page-total');
+      if (sizePageTotal) sizePageTotal.textContent = formattedTotal;
+
+      // Page 3 (Check Price): Synchronized Calculator list, Barista Language card, Register display & Check Price prompt
+      const p2SizePill = document.getElementById('p2-size-pill');
+      if (p2SizePill) p2SizePill.textContent = sizeLabel;
+
+      const p2List = document.getElementById('p2-verified-list');
+      if (p2List) {
+        p2List.innerHTML = '';
+        if (totalCups === 0) {
+          p2List.innerHTML = '<p class="text-xs text-roast italic">No drinks selected yet. 未選擇任何飲品。</p>';
+        } else {
+          for (const [key, item] of Object.entries(MENU)) {
+            const qty = state.selectedDrinks[key] || 0;
+            if (qty > 0) {
+              const row = document.createElement('div');
+              row.className = 'flex items-center justify-between font-mono text-xs sm:text-sm text-espresso';
+              row.innerHTML = `
+                <span>${item.icon} ${item.name} [${sizeLabel}] (${qty} × ${formatMoney(item.priceCents)})</span>
+                <span class="font-bold">${formatMoney(qty * item.priceCents)}</span>
+              `;
+              p2List.appendChild(row);
+            }
+          }
+        }
+      }
+
+      const p2MathTotal = document.getElementById('p2-math-total');
+      if (p2MathTotal) p2MathTotal.textContent = formattedTotal;
+
+      const p2BaristaText = document.getElementById('p2-barista-language-text');
+      if (p2BaristaText) {
+        p2BaristaText.textContent = `${formattedDollars} dollars please`;
+      }
+
+      const p2RegDisplay = document.getElementById('p2-register-display');
+      if (p2RegDisplay) {
+        p2RegDisplay.textContent = formatMoney(state.registerCents);
+      }
+
+      const p2ReactionText = document.getElementById('p2-reaction-text');
+      if (p2ReactionText) {
+        p2ReactionText.textContent = `${formatDollarsOnly(state.registerCents)} dollars please`;
+      }
+
+      // Page 4 (Bill & Payment): Thermal Receipt Bill Details
+      const p3Order = document.getElementById('p3-receipt-order');
+      if (p3Order) p3Order.textContent = `#${state.orderNumber}`;
+
+      const p3Size = document.getElementById('p3-receipt-size');
+      if (p3Size) p3Size.textContent = sizeLabel;
+
+      const p3Items = document.getElementById('p3-receipt-items');
+      if (p3Items) {
+        p3Items.innerHTML = '';
+        if (totalCups === 0) {
+          p3Items.innerHTML = '<div class="text-roast italic">No items in bill. 賬單內沒有項目。</div>';
+        } else {
+          for (const [key, item] of Object.entries(MENU)) {
+            const qty = state.selectedDrinks[key] || 0;
+            if (qty > 0) {
+              const lineRow = document.createElement('div');
+              lineRow.className = 'flex items-center justify-between gap-2';
+              lineRow.innerHTML = `
+                <div class="min-w-0">
+                  <div class="font-bold text-espresso truncate">${item.icon} ${item.name} (${sizeLabel})</div>
+                  <div class="text-[11px] text-roast">${qty} × ${formatMoney(item.priceCents)}</div>
+                </div>
+                <div class="font-bold text-espresso shrink-0">${formatMoney(qty * item.priceCents)}</div>
+              `;
+              p3Items.appendChild(lineRow);
+            }
+          }
+        }
+      }
+
+      const p3Subtotal = document.getElementById('p3-receipt-subtotal');
+      const p3Method = document.getElementById('p3-receipt-method');
+      const p3Total = document.getElementById('p3-receipt-total');
+      if (p3Subtotal) p3Subtotal.textContent = formattedTotal;
+      if (p3Method) {
+        p3Method.textContent = state.selectedPaymentMethod
+          ? PAYMENT_METHODS[state.selectedPaymentMethod].label
+          : 'Not Selected 尚未選擇';
+      }
+      if (p3Total) p3Total.textContent = formattedTotal;
+    }
+
+    // =========================================================================
+    // 9. PAGE NAVIGATION & STEPPER CONTROLS (4 PAGES)
+    // =========================================================================
+    function handleNavClick(targetPage) {
+      if (targetPage === 1) {
+        goToPage(1);
+        return;
+      }
+
+      if (getTotalDrinkCount() === 0) {
+        sfx.playError();
+        const speechEl = document.getElementById('p1-order-speech');
+        if (speechEl) {
+          speechEl.textContent = 'Please select at least 1 drink first! 請先選擇至少 1 杯飲品！';
+        }
+        goToPage(1);
+        return;
+      }
+
+      if (targetPage === 2) {
+        proceedToPage2();
+        return;
+      }
+
+      if (targetPage === 3) {
+        proceedToPricePage();
+        return;
+      }
+
+      if (targetPage === 4) {
+        if (!state.priceVerified) {
+          sfx.playError();
+          goToPage(3);
+          const p2Subtext = document.getElementById('p2-reaction-subtext');
+          const p2Box = document.getElementById('p2-reaction-box');
+          if (p2Subtext) {
+            p2Subtext.textContent = 'Please click "Check Price with Customer" before proceeding to Page 4. 前往第 4 頁前，請先點擊「與顧客核對價格」。';
+          }
+          if (p2Box) {
+            p2Box.className = "rounded-2xl p-4 bg-amber-50 border-2 border-amber-400 transition-all duration-300";
+          }
+          return;
+        }
+        goToPage(4);
+      }
+    }
+
+    function goToPage(pageNum) {
+      sfx.playTap();
+      state.currentPage = pageNum;
+
+      for (let i = 1; i <= 4; i++) {
+        const pageEl = document.getElementById(`page-${i}`);
+        if (pageEl) {
+          pageEl.classList.toggle('hidden', i !== pageNum);
+        }
+
+        const pill = document.getElementById(`step-pill-${i}`);
+        const num = document.getElementById(`step-num-${i}`);
+        if (pill && num) {
+          if (i === pageNum) {
+            pill.className = "btn-tactile flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2 rounded-xl border transition-all duration-200 bg-caramel text-white border-caramel shadow-xs cursor-pointer";
+            num.className = "w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-white/25 shrink-0";
+          } else if (i < pageNum) {
+            pill.className = "btn-tactile flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2 rounded-xl border transition-all duration-200 bg-sageLight text-sage border-sage/30 cursor-pointer";
+            num.className = "w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-sage text-white shrink-0";
+          } else {
+            pill.className = "btn-tactile flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2 rounded-xl border transition-all duration-200 bg-parchment text-roast/80 border-espresso/10 cursor-pointer";
+            num.className = "w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-espresso/10 shrink-0";
+          }
+        }
+      }
+
+      syncAllPagesUI();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function proceedToPage2() {
+      if (getTotalDrinkCount() === 0) {
+        sfx.playError();
+        const speechEl = document.getElementById('p1-order-speech');
+        if (speechEl) {
+          speechEl.textContent = 'Please select at least 1 drink before proceeding! 請先選擇至少 1 杯飲品再繼續！';
+        }
+        return;
+      }
+
+      goToPage(2);
+    }
+
+    // =========================================================================
+    // 10. PAGE 3: POS REGISTER KEYPAD & CUSTOMER PRICE CHECK
+    // =========================================================================
+    function pressKeypad(key) {
+      sfx.playTap();
+      state.priceVerified = false;
+      const p2NextBtn = document.getElementById('p2-next-btn');
+      if (p2NextBtn) p2NextBtn.disabled = true;
+
+      if (key === 'DEL') {
+        state.keypadBuffer = state.keypadBuffer.slice(0, -1);
+      } else if (key === '.') {
+        if (!state.keypadBuffer.includes('.')) {
+          state.keypadBuffer = state.keypadBuffer === '' ? '0.' : state.keypadBuffer + '.';
+        }
+      } else {
+        if (state.keypadBuffer.includes('.')) {
+          const parts = state.keypadBuffer.split('.');
+          if (parts[1].length >= 2) return;
+        }
+        if (state.keypadBuffer.length >= 7) return;
+        state.keypadBuffer += key;
+      }
+
+      const numericVal = parseFloat(state.keypadBuffer);
+      state.registerCents = isNaN(numericVal) ? 0 : Math.round(numericVal * 100);
+      syncAllPagesUI();
+    }
+
+    function addRegisterCents(cents) {
+      sfx.playTap();
+      state.priceVerified = false;
+      const p2NextBtn = document.getElementById('p2-next-btn');
+      if (p2NextBtn) p2NextBtn.disabled = true;
+
+      state.registerCents += cents;
+      state.keypadBuffer = (state.registerCents / 100).toFixed(2);
+      syncAllPagesUI();
+    }
+
+    function clearPriceRegister() {
+      sfx.playTap();
+      state.priceVerified = false;
+      state.keypadBuffer = "";
+      state.registerCents = 0;
+      const p2NextBtn = document.getElementById('p2-next-btn');
+      if (p2NextBtn) p2NextBtn.disabled = true;
+      syncAllPagesUI();
+    }
+
+    function matchSyncedTotal() {
+      sfx.playTap();
+      const syncedCents = getSyncedTotalCents();
+      state.registerCents = syncedCents;
+      state.keypadBuffer = syncedCents > 0 ? (syncedCents / 100).toFixed(2) : "";
+      syncAllPagesUI();
+    }
+
+    async function quotePriceToCustomer() {
+      const expectedCents = getSyncedTotalCents();
+      const enteredCents = state.registerCents;
+      const p2Box = document.getElementById('p2-reaction-box');
+      const p2Icon = document.getElementById('p2-reaction-icon');
+      const p2Subtext = document.getElementById('p2-reaction-subtext');
+      const p2NextBtn = document.getElementById('p2-next-btn');
+
+      if (expectedCents === 0) {
+        sfx.playError();
+        if (p2Subtext) p2Subtext.textContent = 'No drinks selected. Go back to Page 1 first. 尚未選擇飲品，請先返回第 1 頁。';
+        return;
+      }
+
+      if (enteredCents === expectedCents) {
+        sfx.playChime();
+        state.priceVerified = true;
+        if (p2NextBtn) p2NextBtn.disabled = false;
+        if (p2Box) {
+          p2Box.className = "rounded-2xl p-4 bg-sageLight/80 border-2 border-sage transition-all duration-300";
+        }
+        if (p2Icon) p2Icon.textContent = "✅";
+        if (p2Subtext) {
+          p2Subtext.textContent = `Customer confirmed ${formatMoney(expectedCents)}! Ready for Page 4. 顧客已確認 ${formatMoney(expectedCents)}！可以前往第 4 頁。`;
+        }
+
+        // Optional AI confirmation reply in background
+        const aiReply = await callGeminiFast(
+          `You are a friendly Hong Kong cafe customer confirming a coffee order total of HK${formatMoney(expectedCents)}. Reply in one short natural bilingual English + Traditional Chinese sentence (max 14 words).`
+        );
+        if (aiReply && state.priceVerified && p2Subtext) {
+          p2Subtext.textContent = aiReply;
+        }
+      } else {
+        sfx.playError();
+        state.priceVerified = false;
+        if (p2NextBtn) p2NextBtn.disabled = true;
+        if (p2Box) {
+          p2Box.className = "rounded-2xl p-4 bg-red-50 border-2 border-berry/50 transition-all duration-300";
+        }
+        if (p2Icon) p2Icon.textContent = "⚠️";
+        if (p2Subtext) {
+          p2Subtext.textContent = `Price mismatch: Register shows ${formatMoney(enteredCents)}, but order total is ${formatMoney(expectedCents)}. Click "Sync to Order Total" or adjust the keypad. 價格不符：收銀機顯示 ${formatMoney(enteredCents)}，但訂單總額為 ${formatMoney(expectedCents)}。`;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 11. PAGE 3: HONG KONG PAYMENT METHODS & BILL SETTLEMENT
+    // =========================================================================
+    function selectPaymentMethod(methodKey) {
+      if (state.paymentCompleted) return;
+      state.selectedPaymentMethod = methodKey;
+
+      if (methodKey === 'octopus') {
+        sfx.playOctopus();
+      } else {
+        sfx.playTap();
+      }
+
+      document.querySelectorAll('.pay-method-card').forEach(btn => {
+        btn.classList.remove('ring-2', 'ring-caramel', 'bg-caramel/10', 'border-caramel');
+        btn.classList.add('bg-parchment', 'border-espresso/10');
+      });
+
+      const activeBtn = document.getElementById(`pay-method-${methodKey}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('bg-parchment', 'border-espresso/10');
+        activeBtn.classList.add('ring-2', 'ring-caramel', 'bg-caramel/10', 'border-caramel');
+      }
+
+      const p3Icon = document.getElementById('p3-feedback-icon');
+      const p3Text = document.getElementById('p3-feedback-text');
+      const p3Box = document.getElementById('p3-feedback-box');
+      const methodInfo = PAYMENT_METHODS[methodKey];
+
+      if (p3Icon) p3Icon.textContent = methodInfo.icon;
+      if (p3Box) p3Box.className = "rounded-2xl p-4 bg-amber-50/70 border border-caramel/40 transition-all duration-300";
+      if (p3Text) {
+        p3Text.textContent = `Selected ${methodInfo.label} for ${formatMoney(getSyncedTotalCents())}. Click "Confirm Payment & Stamp PAID" below to finish. 已選擇 ${methodInfo.label} 支付 ${formatMoney(getSyncedTotalCents())}，請點擊下方按鈕完成結賬。`;
+      }
+
+      syncAllPagesUI();
+    }
+
+    function completePayment() {
+      if (state.paymentCompleted) return;
+
+      const p3Box = document.getElementById('p3-feedback-box');
+      const p3Icon = document.getElementById('p3-feedback-icon');
+      const p3Text = document.getElementById('p3-feedback-text');
+
+      if (!state.selectedPaymentMethod) {
+        sfx.playError();
+        if (p3Box) p3Box.className = "rounded-2xl p-4 bg-red-50 border-2 border-berry/50 transition-all duration-300";
+        if (p3Icon) p3Icon.textContent = "⚠️";
+        if (p3Text) p3Text.textContent = "Please select one of the 5 Hong Kong payment methods above first! 請先在上方選擇其中一種香港付款方式！";
+        return;
+      }
+
+      state.paymentCompleted = true;
+      state.servedCount += 1;
+
+      // Award a tip bonus based on number of drinks served (HK$2.00 per cup)
+      const tipEarnedCents = Math.max(200, getTotalDrinkCount() * 200);
+      state.totalTipsCents += tipEarnedCents;
+
+      sfx.playStamp();
+
+      const stamp = document.getElementById('p3-paid-stamp');
+      if (stamp) {
+        stamp.classList.remove('hidden');
+        stamp.classList.add('stamp-paid');
+      }
+
+      const methodInfo = PAYMENT_METHODS[state.selectedPaymentMethod];
+      if (p3Box) p3Box.className = "rounded-2xl p-4 bg-sageLight/80 border-2 border-sage transition-all duration-300";
+      if (p3Icon) p3Icon.textContent = "🎉";
+      if (p3Text) {
+        p3Text.textContent = `Payment settled via ${methodInfo.label}! Thank you for visiting Cafe De La Salle NT! 已透過 ${methodInfo.label} 完成付款！感謝光臨 Cafe De La Salle NT！`;
+      }
+
+      const tipBadge = document.getElementById('p3-tip-badge');
+      if (tipBadge) {
+        tipBadge.textContent = `+${formatMoney(tipEarnedCents)} Tip Earned 獲得小費！`;
+        tipBadge.classList.remove('hidden');
+      }
+
+      const completeBtn = document.getElementById('p3-complete-btn');
+      const nextCustBtn = document.getElementById('p3-next-customer-btn');
+      if (completeBtn) completeBtn.classList.add('hidden');
+      if (nextCustBtn) nextCustBtn.classList.remove('hidden');
+
+      syncAllPagesUI();
+    }
+
+    function startNextCustomer() {
+      sfx.playChime();
+      state.orderNumber += 1;
+      initCustomerSession();
+      goToPage(1);
+    }
+
+    // =========================================================================
+    // 12. BOOTSTRAP ON WINDOW LOAD
+    // =========================================================================
+    window.onload = function () {
+      initCustomerSession();
+      goToPage(1);
+    };
+  </script>
+</body>
+</html>
